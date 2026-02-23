@@ -1,0 +1,77 @@
+{% load static %}
+
+<!DOCTYPE html>
+<html>
+<head>
+    <title>TODO </title>
+     <style>
+        body {
+            font-family: Arial, sans-serif;
+            padding: 20px;
+            margin: 0;padding: 0;
+        }
+        table {
+            border-collapse: collapse;
+            width: 60%;
+        }
+        form {
+            border-collapse: collapse;
+            width: 60%;
+        }
+        th, td {
+            padding: 10px;
+            border-bottom: 1px solid #ddd;
+        }
+        th {
+            background-color: rgb(15, 92, 60);
+            color: white;
+            text-align: left;
+            margin: 20px
+        }
+    </style>
+</head>
+<body >
+<nav style="height: 50px;
+    color: rgb(21, 209, 37);
+    background-color: white;
+    border-width: 5px;
+    border-bottom-style: solid;
+    border-color: rgb(11, 66, 34);
+    display: flex;
+    justify-content: space-between;
+    padding: 10PX;
+    align-items: center;
+   ">
+    sfghj
+</nav>
+<div style="display: flex; flex-direction: column; align-items: center;">
+    <h1>Things to do</h1>
+     {% for n in todos %}
+        <table>
+            <tr>
+                <th>{{ n.title }}</th>
+                <th>{{ n.date }}</th>
+            </tr>
+        </table>
+        
+       <form style="display: flex; flex-direction: column; align-items: center; padding: 30px 0;margin-top: 30px; background-color: rgb(15, 92, 60);
+            color: white;">
+        <table>
+            <tr>
+                <th><label for="title">Title:</label></th>
+                <th><label for="date">Time:</label></th>
+            </tr>
+            <tr>
+                <td><input type="text" id="title" name="title" value="John"></td>
+                <td><input type="datetime" id="date" name="date" value=""></td>
+            </tr>
+        </table>
+        <input type="submit" formenctype="multipart/form-data">
+       </form>
+    {% empty %}
+        <p>No events today.</p>
+    {% endfor %}
+
+</div>
+</body>
+</html>
