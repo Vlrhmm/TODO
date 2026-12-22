@@ -1,0 +1,21 @@
+{% extends 'auth/base.html' %}
+{% block title %}Log in &middot; TODO{% endblock %}
+{% block content %}
+    <h1>Welcome back</h1>
+    <p class="muted">Log in to see your tasks.</p>
+
+    <form method="post" class="auth-form">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ next }}">
+        {% if form.non_field_errors %}<p class="form-error">{{ form.non_field_errors.0 }}</p>{% endif %}
+        <label>Username
+            <input type="text" name="username" value="{{ form.username.value|default:'' }}" autocomplete="username" autofocus required>
+        </label>
+        <label>Password
+            <input type="password" name="password" autocomplete="current-password" required>
+        </label>
+        <button class="btn btn-primary btn-block">Log in</button>
+    </form>
+
+    <p class="auth-alt">New here? <a href="{% url 'register' %}">Create an account</a></p>
+{% endblock %}

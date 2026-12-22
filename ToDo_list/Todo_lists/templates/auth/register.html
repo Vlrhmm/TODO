@@ -1,0 +1,28 @@
+{% extends 'auth/base.html' %}
+{% block title %}Sign up &middot; TODO{% endblock %}
+{% block content %}
+    <h1>Create your account</h1>
+    <p class="muted">Your tasks, lists and notes stay private to you.</p>
+
+    <form method="post" class="auth-form">
+        {% csrf_token %}
+        <label>Username
+            <input type="text" name="username" value="{{ form.username.value|default:'' }}" autocomplete="username" maxlength="150" autofocus required>
+            {% for e in form.username.errors %}<span class="form-error">{{ e }}</span>{% endfor %}
+        </label>
+        <label>First name <small>(optional)</small>
+            <input type="text" name="first_name" value="{{ form.first_name.value|default:'' }}" autocomplete="given-name" maxlength="150">
+        </label>
+        <label>Password
+            <input type="password" name="password1" autocomplete="new-password" required>
+            {% for e in form.password1.errors %}<span class="form-error">{{ e }}</span>{% endfor %}
+        </label>
+        <label>Confirm password
+            <input type="password" name="password2" autocomplete="new-password" required>
+            {% for e in form.password2.errors %}<span class="form-error">{{ e }}</span>{% endfor %}
+        </label>
+        <button class="btn btn-primary btn-block">Sign up</button>
+    </form>
+
+    <p class="auth-alt">Already have an account? <a href="{% url 'login' %}">Log in</a></p>
+{% endblock %}
