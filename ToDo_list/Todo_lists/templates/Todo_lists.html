@@ -1,77 +1,348 @@
-{% load static %}
-
-<!DOCTYPE html>
-<html>
+{% load static %}<!DOCTYPE html>
+<html lang="en">
 <head>
-    <title>TODO </title>
-     <style>
-        body {
-            font-family: Arial, sans-serif;
-            padding: 20px;
-            margin: 0;padding: 0;
-        }
-        table {
-            border-collapse: collapse;
-            width: 60%;
-        }
-        form {
-            border-collapse: collapse;
-            width: 60%;
-        }
-        th, td {
-            padding: 10px;
-            border-bottom: 1px solid #ddd;
-        }
-        th {
-            background-color: rgb(15, 92, 60);
-            color: white;
-            text-align: left;
-            margin: 20px
-        }
-    </style>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>TODO</title>
+    <link rel="stylesheet" href="{% static 'Todo_lists/styles.css' %}">
 </head>
-<body >
-<nav style="height: 50px;
-    color: rgb(21, 209, 37);
-    background-color: white;
-    border-width: 5px;
-    border-bottom-style: solid;
-    border-color: rgb(11, 66, 34);
-    display: flex;
-    justify-content: space-between;
-    padding: 10PX;
-    align-items: center;
-   ">
-    sfghj
-</nav>
-<div style="display: flex; flex-direction: column; align-items: center;">
-    <h1>Things to do</h1>
-     {% for n in todos %}
-        <table>
-            <tr>
-                <th>{{ n.title }}</th>
-                <th>{{ n.date }}</th>
-            </tr>
-        </table>
-        
-       <form style="display: flex; flex-direction: column; align-items: center; padding: 30px 0;margin-top: 30px; background-color: rgb(15, 92, 60);
-            color: white;">
-        <table>
-            <tr>
-                <th><label for="title">Title:</label></th>
-                <th><label for="date">Time:</label></th>
-            </tr>
-            <tr>
-                <td><input type="text" id="title" name="title" value="John"></td>
-                <td><input type="datetime" id="date" name="date" value=""></td>
-            </tr>
-        </table>
-        <input type="submit" formenctype="multipart/form-data">
-       </form>
-    {% empty %}
-        <p>No events today.</p>
-    {% endfor %}
+<body>
+<div class="app">
 
+    <!-- ============ Sidebar ============ -->
+    <aside class="sidebar">
+        <a class="brand" href="{% url 'Todo_lists' %}">
+            <span class="brand-mark"></span>TODO
+        </a>
+
+        <nav class="nav">
+            <a href="{% url 'Todo_lists' %}" class="nav-link {% if not has_filters %}is-active{% endif %}">Home</a>
+            <a href="#notes" class="nav-link">Notes</a>
+            <a href="#calendar" class="nav-link">Calendar</a>
+            {% if request.user.is_staff %}<a href="/admin/" class="nav-link">Admin</a>{% endif %}
+        </nav>
+
+        <h2 class="side-title">My Lists</h2>
+        <ul class="lists">
+            {% for item in lists %}
+                <li class="list-item {% if item.is_active %}is-active{% endif %}">
+                    <a href="{{ item.url }}">{{ item.obj.name }} <span class="count">{{ item.count }}</span></a>
+                    {% if item.is_active %}
+                        <form method="post" action="{% url 'delete_list' item.obj.pk %}"
+                              onsubmit="return confirm('Delete this list? Its tasks are kept.');">
+                            {% csrf_token %}
+                            <button class="icon-btn" aria-label="Delete list">&times;</button>
+                        </form>
+                    {% endif %}
+                </li>
+            {% empty %}
+                <li class="muted small">No lists yet.</li>
+            {% endfor %}
+        </ul>
+        <form method="post" action="{% url 'add_list' %}" class="make-list">
+            {% csrf_token %}
+            <input type="text" name="name" placeholder="+ Make a list" maxlength="100" aria-label="New list name">
+        </form>
+
+        <div class="account">
+            <span class="account-name">{{ display_name }}</span>
+            <form method="post" action="{% url 'logout' %}">
+                {% csrf_token %}
+                <button class="btn btn-ghost">Log out</button>
+            </form>
+        </div>
+    </aside>
+
+    <!-- ============ Main ============ -->
+    <main class="main">
+        <header class="top">
+            <div class="date-block">
+                <span>{{ today|date:"M" }}</span>
+                <strong>{{ today|date:"j" }}</strong>
+            </div>
+            <div class="greeting">
+                <h1>{{ greeting }}, {{ display_name }}</h1>
+                <p>Let&rsquo;s plan together</p>
+            </div>
+            <form method="get" class="search">
+                {% if active_list %}<input type="hidden" name="list" value="{{ active_list.pk }}">{% endif %}
+                <input type="search" name="q" value="{{ query }}" placeholder="Search tasks" aria-label="Search tasks">
+            </form>
+            <button type="button" class="btn btn-primary" data-open-task>Add Task +</button>
+        </header>
+
+        <form method="post" action="{% url 'add_todo' %}" class="quick-add">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{{ current_url }}">
+            {% if active_list %}<input type="hidden" name="todo_list" value="{{ active_list.pk }}">{% endif %}
+            <input type="text" name="title" placeholder="Add Todo" maxlength="200" required aria-label="Add Todo">
+            <button class="btn btn-primary">Add</button>
+        </form>
+
+        <section class="cards">
+            <article class="card">
+                <h3>Active Task</h3>
+                <div class="donut-wrap">
+                    <div class="donut" style="background: {{ donut }};">
+                        <div class="donut-hole"><strong>{{ stats.active }}</strong></div>
+                    </div>
+                    <ul class="legend">
+                        <li><i style="background: var(--accent)"></i>Today <b>{{ stats.today }}</b></li>
+                        <li><i style="background: var(--blue)"></i>Upcoming <b>{{ stats.upcoming }}</b></li>
+                        <li><i style="background: var(--red)"></i>Delayed <b>{{ stats.delayed }}</b></li>
+                    </ul>
+                </div>
+            </article>
+
+            <article class="card">
+                <h3>This Week</h3>
+                <svg class="chart" viewBox="0 0 {{ chart.width }} {{ chart.height }}" role="img"
+                     aria-label="Tasks due each day this week">
+                    {% for g in chart.grid %}
+                        <line x1="{{ chart.pad }}" x2="{{ chart.width|add:'-34' }}" y1="{{ g.y }}" y2="{{ g.y }}" class="grid"/>
+                        <text x="{{ chart.pad|add:'-8' }}" y="{{ g.y }}" class="axis" text-anchor="end" dominant-baseline="middle">{{ g.label }}</text>
+                    {% endfor %}
+                    <polygon points="{{ chart.area }}" class="area"/>
+                    <polyline points="{{ chart.line }}" class="line"/>
+                    {% for p in chart.points %}
+                        <circle cx="{{ p.x }}" cy="{{ p.y }}" r="{% if p.is_today %}6{% else %}4{% endif %}"
+                                class="dot {% if p.is_today %}is-today{% endif %}"><title>{{ p.label }}: {{ p.value }}</title></circle>
+                        <text x="{{ p.x }}" y="{{ chart.baseline|add:'22' }}" class="axis {% if p.is_today %}is-today{% endif %}" text-anchor="middle">{{ p.label }}</text>
+                    {% endfor %}
+                </svg>
+            </article>
+        </section>
+
+        <section class="panel">
+            <div class="panel-head">
+                <h2>{{ heading }}</h2>
+                <div class="tabs" role="tablist">
+                    {% for tab in tabs %}
+                        <a href="{{ tab.url }}" class="tab {% if tab.is_active %}is-active{% endif %}">{{ tab.label }}</a>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <ul class="tasks">
+                {% for t in tasks %}
+                    <li class="task {% if t.completed %}is-done{% endif %} {% if t.is_overdue %}is-overdue{% endif %}">
+                        <form method="post" action="{% url 'toggle_todo' t.pk %}">
+                            {% csrf_token %}
+                            <input type="hidden" name="next" value="{{ current_url }}">
+                            <button class="check" aria-label="{% if t.completed %}Mark as not done{% else %}Mark as done{% endif %}"></button>
+                        </form>
+
+                        <div class="task-body">
+                            <span class="task-meta">
+                                {% if t.date %}{{ t.date|date:"Y-m-d" }}{% else %}No date{% endif %}
+                                {% if t.time %}&middot; {{ t.time|time:"H:i" }}{% endif %}
+                                {% if t.is_overdue %}&middot; <span class="overdue">Overdue</span>{% endif %}
+                                {% if t.todo_list %}&middot; {{ t.todo_list.name }}{% endif %}
+                            </span>
+                            <strong class="task-title">{{ t.title }}</strong>
+                        </div>
+
+                        <div class="task-tags">
+                            {% for tag in t.tags.all %}<a href="?tag={{ tag.name|urlencode }}" class="tag-chip">#{{ tag.name }}</a>{% endfor %}
+                        </div>
+                        <span class="pill pill-{{ t.priority }}">{{ t.get_priority_display }}</span>
+
+                        <div class="task-actions">
+                            <button type="button" class="icon-btn" aria-label="Edit task"
+                                    data-edit
+                                    data-url="{% url 'edit_todo' t.pk %}"
+                                    data-title="{{ t.title }}"
+                                    data-date="{{ t.date|date:'Y-m-d' }}"
+                                    data-time="{{ t.time|time:'H:i' }}"
+                                    data-priority="{{ t.priority }}"
+                                    data-list="{{ t.todo_list_id|default_if_none:'' }}"
+                                    data-tags="{% for tag in t.tags.all %}{{ tag.name }}{% if not forloop.last %}, {% endif %}{% endfor %}">&#9998;</button>
+                            <form method="post" action="{% url 'delete_todo' t.pk %}"
+                                  onsubmit="return confirm('Delete this task?');">
+                                {% csrf_token %}
+                                <input type="hidden" name="next" value="{{ current_url }}">
+                                <button class="icon-btn" aria-label="Delete task">&times;</button>
+                            </form>
+                        </div>
+                    </li>
+                {% empty %}
+                    <li class="empty">
+                        {% if has_filters %}No tasks match these filters. <a href="{% url 'Todo_lists' %}">See all</a>
+                        {% else %}Nothing here yet. Add your first todo above.{% endif %}
+                    </li>
+                {% endfor %}
+            </ul>
+        </section>
+
+        <section class="cards cards-bottom">
+            <article class="card">
+                <h3>Progress</h3>
+                <div class="bar" role="progressbar" aria-valuenow="{{ stats.percent }}" aria-valuemin="0" aria-valuemax="100">
+                    <span style="width: {{ stats.percent }}%"></span>
+                </div>
+                <p class="bar-label">{{ stats.done }} of {{ stats.total }} completed ({{ stats.percent }}%)</p>
+                <div class="chips">
+                    <span class="chip">Total: {{ stats.total }}</span>
+                    <span class="chip chip-ok">Completed: {{ stats.done }}</span>
+                    <span class="chip">Remaining: {{ stats.remaining }}</span>
+                    <span class="chip chip-bad">Delayed: {{ stats.delayed }}</span>
+                </div>
+                {% if stats.done %}
+                    <form method="post" action="{% url 'clear_completed' %}" class="clear"
+                          onsubmit="return confirm('Delete all completed tasks?');">
+                        {% csrf_token %}
+                        <input type="hidden" name="next" value="{{ current_url }}">
+                        <button class="btn btn-ghost">Clear completed</button>
+                    </form>
+                {% endif %}
+            </article>
+
+            <article class="card">
+                <h3>Next schedule</h3>
+                {% if next_up %}
+                    <p class="next-title">{{ next_up.title }}</p>
+                    <p class="muted">{{ next_up.time|date:"D, j M" }} at {{ next_up.time|time:"H:i" }}</p>
+                {% else %}
+                    <p class="muted">Nothing scheduled with a time.</p>
+                {% endif %}
+            </article>
+        </section>
+
+        <section class="panel" id="notes">
+            <div class="panel-head">
+                <h2>Pinned Notes</h2>
+            </div>
+            <div class="notes">
+                {% for note in notes %}
+                    <article class="note note-{{ note.color }}">
+                        <form method="post" action="{% url 'delete_note' note.pk %}" class="note-del">
+                            {% csrf_token %}
+                            <input type="hidden" name="next" value="{{ current_url }}">
+                            <button class="icon-btn" aria-label="Delete note">&times;</button>
+                        </form>
+                        <h4>{{ note.title }}</h4>
+                        <p>{{ note.body|linebreaksbr }}</p>
+                        <small>{{ note.created|date:"j M Y" }}</small>
+                    </article>
+                {% endfor %}
+
+                <form method="post" action="{% url 'add_note' %}" class="note note-new">
+                    {% csrf_token %}
+                    <input type="hidden" name="next" value="{{ current_url }}#notes">
+                    <input type="text" name="title" placeholder="Note title" maxlength="100" required>
+                    <textarea name="body" rows="3" placeholder="Write something..."></textarea>
+                    <div class="note-new-row">
+                        <select name="color" aria-label="Note colour">
+                            {% for value, label in note_colors %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+                        </select>
+                        <button class="btn btn-primary">Pin</button>
+                    </div>
+                </form>
+            </div>
+        </section>
+    </main>
+
+    <!-- ============ Right rail ============ -->
+    <aside class="rail">
+        <section class="calendar" id="calendar">
+            <div class="cal-head">
+                <a href="{{ calendar.prev_url }}" aria-label="Previous month">&#9664;</a>
+                <div><strong>{{ calendar.year }}</strong><span>{{ calendar.month_name }}</span></div>
+                <a href="{{ calendar.next_url }}" aria-label="Next month">&#9654;</a>
+            </div>
+            <div class="cal-grid">
+                {% for d in 'SMTWTFS' %}<span class="cal-dow">{{ d }}</span>{% endfor %}
+                {% for week in calendar.weeks %}{% for cell in week %}
+                    {% if cell %}
+                        <a href="{{ cell.url }}" class="cal-day {% if cell.is_today %}is-today{% endif %} {% if cell.is_selected %}is-selected{% endif %} {% if cell.has_tasks %}has-tasks{% endif %}">{{ cell.day }}</a>
+                    {% else %}<span></span>{% endif %}
+                {% endfor %}{% endfor %}
+            </div>
+        </section>
+
+        <a href="{% url 'Todo_lists' %}" class="btn btn-block">See All</a>
+
+        <section class="tags">
+            <h3>Tags</h3>
+            {% for tag in tags %}
+                <a href="{{ tag.url }}" class="tag-bar {% if tag.is_active %}is-active{% endif %}">#{{ tag.name }}</a>
+            {% empty %}
+                <p class="muted small">Tags you add to tasks show up here.</p>
+            {% endfor %}
+        </section>
+    </aside>
 </div>
+
+<!-- ============ Add / edit dialog ============ -->
+<dialog id="task-dialog">
+    <form method="post" action="{% url 'add_todo' %}" id="task-form">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ current_url }}">
+        <h2 id="dialog-title">New task</h2>
+
+        <label>Title
+            <input type="text" name="title" maxlength="200" required>
+        </label>
+        <div class="row">
+            <label>Date <input type="date" name="date"></label>
+            <label>Time <input type="time" name="time"></label>
+        </div>
+        <div class="row">
+            <label>Priority
+                <select name="priority">
+                    {% for value, label in priorities %}<option value="{{ value }}" {% if value == 'medium' %}selected{% endif %}>{{ label }}</option>{% endfor %}
+                </select>
+            </label>
+            <label>List
+                <select name="todo_list">
+                    <option value="">None</option>
+                    {% for l in all_lists %}<option value="{{ l.pk }}">{{ l.name }}</option>{% endfor %}
+                </select>
+            </label>
+        </div>
+        <label>Tags <small>(comma separated)</small>
+            <input type="text" name="tags" placeholder="Work, Reminder">
+        </label>
+
+        <div class="dialog-actions">
+            <button type="button" class="btn btn-ghost" data-close>Cancel</button>
+            <button class="btn btn-primary">Save</button>
+        </div>
+    </form>
+</dialog>
+
+<script>
+(function () {
+    var dialog = document.getElementById('task-dialog');
+    var form = document.getElementById('task-form');
+    var addUrl = form.getAttribute('action');
+    var title = document.getElementById('dialog-title');
+
+    function open(data) {
+        form.reset();
+        form.setAttribute('action', data ? data.url : addUrl);
+        title.textContent = data ? 'Edit task' : 'New task';
+        if (data) {
+            form.elements.title.value = data.title;
+            form.elements.date.value = data.date;
+            form.elements.time.value = data.time;
+            form.elements.priority.value = data.priority;
+            form.elements.todo_list.value = data.list;
+            form.elements.tags.value = data.tags;
+        }
+        dialog.showModal();
+        form.elements.title.focus();
+    }
+
+    document.querySelectorAll('[data-open-task]').forEach(function (b) {
+        b.addEventListener('click', function () { open(null); });
+    });
+    document.querySelectorAll('[data-edit]').forEach(function (b) {
+        b.addEventListener('click', function () { open(b.dataset); });
+    });
+    dialog.querySelector('[data-close]').addEventListener('click', function () { dialog.close(); });
+    dialog.addEventListener('click', function (e) { if (e.target === dialog) dialog.close(); });
+})();
+</script>
 </body>
 </html>
